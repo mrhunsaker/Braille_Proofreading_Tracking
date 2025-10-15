@@ -1,0 +1,53 @@
+Proofreading Checklist App — NOTICE
+===================================
+
+Copyright 2025 The ProofreadingTrack Authors
+
+This product is licensed to you under the Apache License, Version 2.0 (the "License").
+You may not use this product except in compliance with the License. A copy of the
+License is included in the file named "LICENSE" in this distribution and is also
+available at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+This NOTICE file is for informational purposes only and does not modify the License.
+
+
+Third-party notices and attributions
+------------------------------------
+
+This product includes or depends on third-party components; their licenses and
+copyright notices are provided below (or are available from their respective
+project home pages). Where applicable, the full license texts are available at the
+linked locations or included in the dependencies’ artifacts.
+
+- SQLite JDBC Driver (org.xerial:sqlite-jdbc)
+  - Copyright (c) 2006–present Xerial Project
+  - License: Apache License, Version 2.0
+  - https://github.com/xerial/sqlite-jdbc
+
+- FlatLaf (com.formdev:flatlaf) and FlatLaf IntelliJ Themes (com.formdev:flatlaf-intellij-themes)
+  - Copyright (c) 2019–present FormDev Software GmbH
+  - License: Apache License, Version 2.0
+  - https://www.formdev.com/flatlaf/
+
+- Apache PDFBox (org.apache.pdfbox:pdfbox)
+  - © The Apache Software Foundation
+  - License: Apache License, Version 2.0
+  - https://pdfbox.apache.org/
+
+- JetBrains Mono Font (bundled for UI and PDF when available)
+  - Copyright (c) 2020 JetBrains s.r.o.
+  - License: SIL Open Font License (OFL) 1.1
+  - https://www.jetbrains.com/lp/mono/
+  - https://scripts.sil.org/OFL
+
+
+Trademarks
+----------
+
+All trademarks referenced herein are the property of their respective owners. Use of
+third-party names does not imply endorsement.
+
+
+End of NOTICE

@@ -1,0 +1,78 @@
+# .gitignore for ProofreadingTrack
+# Standard Java, Maven, and IDE ignores plus project-specific files
+
+### Build / output
+target/
+build/
+out/
+
+### Maven
+dependency-reduced-pom.xml
+release.properties
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+
+### Gradle
+.gradle/
+
+### Compiled class files
+*.class
+
+### Packages
+*.jar
+*.war
+*.ear
+
+### Logs
+*.log
+
+### IDEs
+# Eclipse
+.settings/
+*.launch
+# IntelliJ
+.idea/
+*.iml
+# VS Code
+.vscode/
+
+### NetBeans
+nbproject/private/
+nbbuild/
+nbdist/
+dist/
+
+### OS files
+.DS_Store
+Thumbs.db
+
+### Temporary / backup files
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+
+### Project-specific
+# Local database used by the project
+checklist.db
+
+# Generated docs and site
+site/
+target/apidocs/
+target/site/
+
+# Generated sources and compiled classes
+generated-sources/
+classes/
+
+# Resources that are built into target/classes (if any build copies exist)
+target/classes/
+
+# Keep the repository metadata and license files tracked; do NOT ignore LICENSE/NOTICE
+
+# If you have IDE files already committed (e.g. .project, .classpath) note that adding
+# them here will not untrack them. To remove tracked IDE files run:
+#   git rm --cached .project .classpath
+# then commit. Only do that if you intend to stop tracking them.
