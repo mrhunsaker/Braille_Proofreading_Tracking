@@ -1,0 +1,6 @@
+site_name: Braille_Proofreading_Tracking
+site_description: Initial project documentation.
+repo_url: https://github.com/mrhunsaker/Braille_Proofreading_Tracking
+
+theme:
+  name: catppuccin
