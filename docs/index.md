@@ -28,10 +28,10 @@ The application uses Maven and targets **Java 21**.
 
 ```bash
 mvn -DskipTests package
-java -jar target/braille-tactile-checklist-app-0.1.0-shaded.jar
+java -jar target/*-shaded.jar
 ```
 
-The shaded JAR is produced under `target/`; its exact versioned filename may change. If the filename differs, inspect that directory and run the generated shaded JAR.
+The shaded JAR is produced under `target/`; inspect that directory and run the generated shaded JAR rather than hard-coding a versioned filename.
 
 ## Data storage and migration
 
@@ -49,4 +49,6 @@ mvn site
 
 The HTML API documentation is written to `target/site/apidocs/`. The project also attaches a Javadoc JAR during packaging.
 
-For bug reports, include the operating system, Java version, launch command, steps to reproduce, and any console output or stack trace. See the [repository README](https://github.com/mrhunsaker/Braille_Proofreading_Tracking/blob/main/README.md) and [Apache License 2.0](https://github.com/mrhunsaker/Braille_Proofreading_Tracking/blob/main/LICENSE).
+For bug reports, include the operating system, Java version, launch command, steps to reproduce, and any console output or stack trace. See the [repository README](https://github.com/mrhunsaker/Braille_Proofreading_Tracking/blob/main/README.md) and [Apache License 2.0](https://github.com/mrhunsaker/Braille_Proofreading_Tracking/blob/main/LICENSE).## Developer reference
+
+- [Implementation reference](implementation-reference.md) — application structure, project/volume operations, checklist model, PDF export, and accessibility implementation.
