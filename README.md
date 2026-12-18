@@ -163,3 +163,9 @@ Notes
 
 - The application's main class is `org.example.braille.Braille_Tactile_Checklist_App_Full` and the Maven POM is configured to include it in the shaded JAR manifest.
 - Tested with Java 21 and `org.xerial:sqlite-jdbc:3.41.2.1`.
+
+
+Automated build validation
+--------------------------
+
+The `.github/workflows/maven.yml` workflow builds the Java 21 application on pushes and pull requests to `main`. It runs Maven's `package` and `test` lifecycle phases. The current repository does not yet contain a dedicated `src/test` JUnit suite, so this is currently a compile/package gate rather than behavioral regression coverage. Add isolated tests for database operations, checklist state, and PDF export as those components are stabilized.
