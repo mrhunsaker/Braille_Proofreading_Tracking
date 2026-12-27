@@ -85,6 +85,7 @@ public class Braille_Tactile_Checklist_App_Full {
 
     private Integer currentProjectId = null;
     private Integer currentVolumeId = null;
+    private Integer currentVolumeNumber = null;
 
     // Checklist organized into sections. Each section contains multiple checklist items.
     private static final class Section {
@@ -1990,16 +1991,31 @@ public class Braille_Tactile_Checklist_App_Full {
     /** Confirm before discarding a different project's volume, including any in-progress edits. */
     private boolean confirmProjectChange(int projectId) {
         if (currentProjectId == null || currentProjectId == projectId) return true;
+        return confirmClearVolume("Switch projects and clear the current volume form?", "Switch Project");
+    }
+
+    /** Prompt before clearing a populated form, even if an edit is still in progress. */
+    private boolean confirmClearVolume(String question, String title) {
         boolean hasAnswers = checklistRows.stream().anyMatch(r ->
             r.hasSelection() || (r.getPerItemNote() != null && !r.getPerItemNote().isBlank())
         );
         if (!checklistTable.isEditing() && taNotes.getText().isBlank() && !hasAnswers) return true;
         return JOptionPane.showConfirmDialog(
             frame,
-            "Switch projects and clear the current volume form? Unsaved changes will be lost.",
-            "Switch Project",
+            question + " Unsaved changes will be lost.",
+            title,
             JOptionPane.YES_NO_OPTION
         ) == JOptionPane.YES_OPTION;
+    }
+
+    /** Restore the selected number when the user decides to keep the current form. */
+    private boolean confirmVolumeChange(int number) {
+        String question = Objects.equals(currentVolumeNumber, number)
+            ? "Reload this volume?"
+            : "Switch volumes and clear the current form?";
+        if (confirmClearVolume(question, "Select Volume")) return true;
+        if (currentVolumeNumber != null) tfVolumeNumber.setText(currentVolumeNumber.toString());
+        return false;
     }
 
     /** Only change the active volume after a project switch has succeeded. */
@@ -2158,30 +2174,29 @@ public class Braille_Tactile_Checklist_App_Full {
                 ps.setInt(2, volNum);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        currentVolumeId = rs.getInt("volume_id");
-                        // load notes for this volume
-                        try (PreparedStatement pv = conn.prepareStatement("SELECT notes FROM volumes WHERE volume_id = ?")) {
-                            pv.setInt(1, currentVolumeId);
-                            try (ResultSet r2 = pv.executeQuery()) {
-                                if (r2.next()) taNotes.setText(r2.getString("notes"));
-                            }
-                        }
+                        if (!confirmVolumeChange(volNum)) return;
+                        loadResponsesForCurrentVolume(rs.getInt("volume_id"), volNum);
                         lblStatus.setText("Loaded existing volume " + volNum + " (volume_id=" + currentVolumeId + ")");
-                        loadResponsesForCurrentVolume();
                         JOptionPane.showMessageDialog(frame, "Existing volume loaded.");
                         return;
                     }
                 }
             }
 
-            // Insert new volume
+            // Keep a draft entered before the first volume, never one from a previous volume.
+            boolean switching = currentVolumeId != null;
+            if (switching && !confirmVolumeChange(volNum)) return;
             try (PreparedStatement ins = conn.prepareStatement(INSERT_VOLUME_SQL, Statement.RETURN_GENERATED_KEYS)) {
                 ins.setInt(1, currentProjectId);
                 ins.setInt(2, volNum);
-                ins.setString(3, taNotes.getText().trim());
+                ins.setString(3, switching ? "" : taNotes.getText().trim());
                 ins.executeUpdate();
                 try (ResultSet k = ins.getGeneratedKeys()) {
-                    if (k.next()) currentVolumeId = k.getInt(1);
+                    if (!k.next()) throw new SQLException("Missing volume ID.");
+                    int volumeId = k.getInt(1);
+                    if (switching) clearVolumeResponses();
+                    currentVolumeId = volumeId;
+                    currentVolumeNumber = volNum;
                 }
             }
 
@@ -2206,6 +2221,10 @@ public class Braille_Tactile_Checklist_App_Full {
         }
         if (currentVolumeId == null) {
             showError("No volume selected. Use Add / Ensure Volume first.");
+            return;
+        }
+        if (!Objects.equals(currentVolumeNumber, parseIntegerOrNull(tfVolumeNumber.getText().trim()))) {
+            showError("Volume number changed. Use Add / Ensure Volume first.");
             return;
         }
 
@@ -2289,8 +2308,15 @@ public class Braille_Tactile_Checklist_App_Full {
 
     /** Reset volume-specific state without changing the project metadata. */
     private void clearVolume() {
-        if (checklistTable.isEditing()) checklistTable.getCellEditor().cancelCellEditing();
         tfVolumeNumber.setText("");
+        currentVolumeId = null;
+        currentVolumeNumber = null;
+        clearVolumeResponses();
+    }
+
+    /** Clear the checklist and notes without changing which volume is selected. */
+    private void clearVolumeResponses() {
+        if (checklistTable.isEditing()) checklistTable.getCellEditor().cancelCellEditing();
         taNotes.setText("");
         checklistRows.forEach(r -> {
             r.clearSelection();
@@ -2298,7 +2324,6 @@ public class Braille_Tactile_Checklist_App_Full {
         });
         checklistTableModel.fireTableDataChanged();
         recalcRowHeights(checklistTable);
-        currentVolumeId = null;
     }
 
     /**
@@ -2331,19 +2356,20 @@ public class Braille_Tactile_Checklist_App_Full {
     }
 
     /**
-     * Loads all saved responses for the current volume (status and per-item notes) into the UI,
-     * refreshes the table view, and rebuilds the aggregated Notes area. Also loads the volume-level
-     * Notes text. If no current volume is selected, this method returns immediately.
+     * Load the selected volume without changing the save target if its responses cannot be queried.
+     * @param volumeId database key of the selected volume
+     * @param number volume number within the project
+     * @throws SQLException if the volume cannot be read
      */
-    private void loadResponsesForCurrentVolume() {
-        if (currentVolumeId == null) return;
+    private void loadResponsesForCurrentVolume(int volumeId, int number) throws SQLException {
         try (Connection conn = DriverManager.getConnection(DB_URL)) {
             String sql = "SELECT item_id, status, notes FROM responses WHERE volume_id = ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setInt(1, currentVolumeId);
+                ps.setInt(1, volumeId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    // Clear all
-                    checklistRows.forEach(ChecklistRow::clearSelection);
+                    clearVolumeResponses();
+                    currentVolumeId = volumeId;
+                    currentVolumeNumber = number;
                     while (rs.next()) {
                         int itemId = rs.getInt("item_id");
                         String status = rs.getString("status");
@@ -2369,9 +2395,6 @@ public class Braille_Tactile_Checklist_App_Full {
                     if (r2.next()) taNotes.setText(r2.getString("notes"));
                 }
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-            showError("Failed to load responses: " + ex.getMessage());
         }
     }
 
