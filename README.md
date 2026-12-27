@@ -57,7 +57,8 @@ How It Works
   - Responses: For each Volume and Item, store status (Acceptable/Unacceptable) and per-item note
 - UI flow:
   1. Create or load a Project
-  2. Add (or ensure) a Volume for that Project
+  2. Add (or ensure) a Volume for that Project. Save any changes before switching projects.
+     Switching clears the volume form, so select a volume again in the new project.
   3. Complete the checklist: mark status and add per-item notes
   4. Save responses (persists to SQLite)
   5. Export Notes to PDF if desired

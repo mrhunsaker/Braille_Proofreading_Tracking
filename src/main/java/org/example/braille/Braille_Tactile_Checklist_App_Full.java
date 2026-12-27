@@ -1075,11 +1075,11 @@ public class Braille_Tactile_Checklist_App_Full {
                 if (r.isHeading()) return r.getText();
                 return r.getIndex() + ". " + r.getText();
             }
+            if (col == 2) return r.getPerItemNote() == null ? "" : r.getPerItemNote();
             // col 1: 0 = none, 1 = Acceptable, 2 = Unacceptable
             if (r.isAcceptable()) return Integer.valueOf(1);
             if (r.isUnacceptable()) return Integer.valueOf(2);
-            if (col == 1) return Integer.valueOf(0);
-            return r.getPerItemNote() == null ? "" : r.getPerItemNote();
+            return Integer.valueOf(0);
         }
 
         @Override
@@ -1987,6 +1987,27 @@ public class Braille_Tactile_Checklist_App_Full {
     }
 
     // --- Actions ---
+    /** Confirm before discarding a different project's volume, including any in-progress edits. */
+    private boolean confirmProjectChange(int projectId) {
+        if (currentProjectId == null || currentProjectId == projectId) return true;
+        boolean hasAnswers = checklistRows.stream().anyMatch(r ->
+            r.hasSelection() || (r.getPerItemNote() != null && !r.getPerItemNote().isBlank())
+        );
+        if (!checklistTable.isEditing() && taNotes.getText().isBlank() && !hasAnswers) return true;
+        return JOptionPane.showConfirmDialog(
+            frame,
+            "Switch projects and clear the current volume form? Unsaved changes will be lost.",
+            "Switch Project",
+            JOptionPane.YES_NO_OPTION
+        ) == JOptionPane.YES_OPTION;
+    }
+
+    /** Only change the active volume after a project switch has succeeded. */
+    private void selectProject(int projectId) {
+        if (currentProjectId != null && currentProjectId != projectId) clearVolume();
+        currentProjectId = projectId;
+    }
+
     /**
      * Creates a new project or loads an existing one with the same title, then updates metadata fields.
      * On success, sets the current project ID and prompts the user to add/ensure a volume.
@@ -2001,6 +2022,7 @@ public class Braille_Tactile_Checklist_App_Full {
 
         try (Connection conn = DriverManager.getConnection(DB_URL)) {
             conn.setAutoCommit(false);
+            Integer projectId = null;
             try (PreparedStatement ps = conn.prepareStatement(INSERT_PROJECT_SQL, Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, title);
                 ps.setString(2, tfTranscriber.getText().trim());
@@ -2008,29 +2030,34 @@ public class Braille_Tactile_Checklist_App_Full {
                 ps.setObject(4, parseIntegerOrNull(tfTotalVolumes.getText().trim()));
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
-                    if (keys.next()) currentProjectId = keys.getInt(1);
+                    if (keys.next()) projectId = keys.getInt(1);
                 }
             } catch (SQLException ex) {
                 // Might already exist — try to find it
                 try (PreparedStatement ps2 = conn.prepareStatement(FIND_PROJECT_BY_TITLE_SQL)) {
                     ps2.setString(1, title);
                     try (ResultSet rs = ps2.executeQuery()) {
-                        if (rs.next()) currentProjectId = rs.getInt("project_id");
+                        if (rs.next()) projectId = rs.getInt("project_id");
                     }
                 }
             }
-            if (currentProjectId == null) throw new SQLException("Failed to create or find project.");
+            if (projectId == null) throw new SQLException("Failed to create or find project.");
+            if (!confirmProjectChange(projectId)) {
+                conn.rollback();
+                return;
+            }
 
             // Update other fields in case user provided them and project pre-existed
             try (PreparedStatement up = conn.prepareStatement(UPDATE_PROJECT_SQL)) {
                 up.setString(1, tfTranscriber.getText().trim());
                 up.setString(2, tfProofreader.getText().trim());
                 up.setObject(3, parseIntegerOrNull(tfTotalVolumes.getText().trim()));
-                up.setInt(4, currentProjectId);
+                up.setInt(4, projectId);
                 up.executeUpdate();
             }
 
             conn.commit();
+            selectProject(projectId);
             lblStatus.setText("Project created/loaded: " + title + " (project_id=" + currentProjectId + ")");
             JOptionPane.showMessageDialog(frame, "Project ready. Now Add / Ensure Volume.");
         } catch (SQLException ex) {
@@ -2082,7 +2109,8 @@ public class Braille_Tactile_Checklist_App_Full {
                 ps.setInt(1, chosen.id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        currentProjectId = chosen.id;
+                        if (!confirmProjectChange(chosen.id)) return;
+                        selectProject(chosen.id);
                         tfProjectTitle.setText(rs.getString("title"));
                         tfTranscriber.setText(rs.getString("transcriber"));
                         tfProofreader.setText(rs.getString("proofreader"));
@@ -2183,7 +2211,7 @@ public class Braille_Tactile_Checklist_App_Full {
 
         // Ensure every item has selection
         for (ChecklistRow r : checklistRows) {
-            if (!r.hasSelection()) {
+            if (!r.isHeading() && !r.hasSelection()) {
                 showError("Please select Acceptable or Unacceptable for item #" + r.getIndex());
                 return;
             }
@@ -2213,6 +2241,7 @@ public class Braille_Tactile_Checklist_App_Full {
 
             try (PreparedStatement ps = conn.prepareStatement(INSERT_RESPONSE_SQL)) {
                 for (ChecklistRow r : checklistRows) {
+                    if (r.isHeading()) continue;
                     ps.setInt(1, currentVolumeId);
                     ps.setInt(2, r.getItemId());
                     ps.setString(3, r.isAcceptable() ? "Acceptable" : "Unacceptable");
@@ -2253,16 +2282,23 @@ public class Braille_Tactile_Checklist_App_Full {
         tfTranscriber.setText("");
         tfProofreader.setText("");
         tfTotalVolumes.setText("");
+        clearVolume();
+        currentProjectId = null;
+        lblStatus.setText("No project loaded.");
+    }
+
+    /** Reset volume-specific state without changing the project metadata. */
+    private void clearVolume() {
+        if (checklistTable.isEditing()) checklistTable.getCellEditor().cancelCellEditing();
         tfVolumeNumber.setText("");
         taNotes.setText("");
         checklistRows.forEach(r -> {
             r.clearSelection();
             r.setPerItemNote("");
         });
-        if (checklistTableModel != null) checklistTableModel.fireTableDataChanged();
-        currentProjectId = null;
+        checklistTableModel.fireTableDataChanged();
+        recalcRowHeights(checklistTable);
         currentVolumeId = null;
-        lblStatus.setText("No project loaded.");
     }
 
     /**
@@ -2278,7 +2314,9 @@ public class Braille_Tactile_Checklist_App_Full {
                     JOptionPane.showMessageDialog(frame, "No projects found.");
                     return;
                 }
-                currentProjectId = rs.getInt("project_id");
+                int projectId = rs.getInt("project_id");
+                if (!confirmProjectChange(projectId)) return;
+                selectProject(projectId);
                 tfProjectTitle.setText(rs.getString("title"));
                 tfTranscriber.setText(rs.getString("transcriber"));
                 tfProofreader.setText(rs.getString("proofreader"));
@@ -2319,7 +2357,8 @@ public class Braille_Tactile_Checklist_App_Full {
                             }
                         }
                     }
-                    if (checklistTableModel != null) checklistTableModel.fireTableDataChanged();
+                    checklistTableModel.fireTableDataChanged();
+                    recalcRowHeights(checklistTable);
                     updateConcatenatedNotes();
                 }
             }
